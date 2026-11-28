@@ -1,0 +1,20 @@
+// File: Computer.hdl
+// Capstone Project - Make the Computer Draw a Box (Part A)
+// Kashika Saini | 2501730233 | ETCCNT301 Nand to Tetris - I
+//
+// The complete Hack computer: ROM32K holds the program, the CPU runs it,
+// and Memory holds data, the screen and the keyboard.
+// reset = 1 starts the program again from ROM[0].
+
+CHIP Computer {
+    IN reset;
+
+    PARTS:
+    // fetch the instruction at the address given by the PC
+    ROM32K(address=progCounter, out=currentInstr);
+
+    CPU(inM=memValue, instruction=currentInstr, reset=reset,
+        outM=dataOut, writeM=doWrite, addressM=dataAddr, pc=progCounter);
+
+    Memory(in=dataOut, load=doWrite, address=dataAddr, out=memValue);
+}

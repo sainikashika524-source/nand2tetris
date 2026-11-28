@@ -1,0 +1,12 @@
+Symbol table for Box.asm
+----------------------------------------
+Symbol               Kind       Address
+----------------------------------------
+START                label      0
+PRESSED              label      8
+PAINT                label      10
+ROWLOOP              label      14
+fill                 variable   16
+pointer              variable   17
+----------------------------------------
+4 labels (ROM addresses), 2 variables (RAM addresses from 16)

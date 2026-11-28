@@ -1,0 +1,67 @@
+// File: CPU.hdl
+// Capstone Project - Make the Computer Draw a Box (Part A)
+// Kashika Saini | 2501730233 | ETCCNT301 Nand to Tetris - I
+//
+// The Hack CPU. Every clock cycle it executes one 16-bit instruction.
+//
+//   A-instruction : 0vvv vvvv vvvv vvvv   -> A = v
+//   C-instruction : 111a cccc ccdd djjj   -> dest = comp ; jump
+//
+//   instruction[12]     a      : 0 = ALU uses A, 1 = ALU uses M (inM)
+//   instruction[6..11]  c6..c1 : zx nx zy ny f no for the ALU
+//   instruction[3..5]   d3..d1 : write M, write D, write A
+//   instruction[0..2]   j3..j1 : jump if out > 0, out = 0, out < 0
+
+CHIP CPU {
+
+    IN  inM[16],         // value of RAM[A]
+        instruction[16], // current instruction from ROM
+        reset;           // 1 -> restart from ROM[0]
+
+    OUT outM[16],        // value to write into RAM[A]
+        writeM,          // 1 -> write outM into RAM[A]
+        addressM[15],    // address of M
+        pc[15];          // address of the next instruction
+
+    PARTS:
+    // bit 15 tells the instruction type
+    Not(in=instruction[15], out=aType);
+    Not(in=aType, out=cType);
+
+    // ---------- A register ----------
+    // A-instruction: A takes the instruction itself.
+    // C-instruction: A takes the ALU result, but only when d1 is set.
+    Mux16(a=instruction, b=result, sel=cType, out=nextA);
+    Mux(a=true, b=instruction[5], sel=cType, out=writeA);
+    ARegister(in=nextA, load=writeA, out=regA, out[0..14]=addressM);
+
+    // ---------- D register ----------
+    And(a=cType, b=instruction[4], out=writeD);
+    DRegister(in=result, load=writeD, out=regD);
+
+    // ---------- ALU ----------
+    // the a-bit picks the second operand: A register or memory
+    Mux16(a=regA, b=inM, sel=instruction[12], out=operand);
+    ALU(x=regD, y=operand,
+        zx=instruction[11], nx=instruction[10],
+        zy=instruction[9],  ny=instruction[8],
+        f=instruction[7],   no=instruction[6],
+        out=result, out=outM, zr=zero, ng=negative);
+
+    // ---------- memory write ----------
+    And(a=cType, b=instruction[3], out=writeM);
+
+    // ---------- jump decision ----------
+    // positive = not zero and not negative
+    Or(a=zero, b=negative, out=zeroOrNeg);
+    Not(in=zeroOrNeg, out=positive);
+    And(a=instruction[0], b=positive, out=jumpGT);
+    And(a=instruction[1], b=zero,     out=jumpEQ);
+    And(a=instruction[2], b=negative, out=jumpLT);
+    Or8Way(in[0]=jumpGT, in[1]=jumpEQ, in[2]=jumpLT, in[3..7]=false, out=condMet);
+    And(a=cType, b=condMet, out=takeJump);   // an A-instruction never jumps
+
+    // ---------- program counter ----------
+    // priority inside PC: reset, then load (jump), then inc
+    PC(in=regA, load=takeJump, inc=true, reset=reset, out[0..14]=pc);
+}
